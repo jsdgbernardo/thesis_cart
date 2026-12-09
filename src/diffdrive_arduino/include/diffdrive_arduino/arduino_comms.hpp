@@ -7,6 +7,8 @@
 #include <libserial/SerialPort.h>
 #include <iostream>
 #include <cmath>
+#include <chrono>
+#include <thread>
 
 
 LibSerial::BaudRate convert_baud_rate(int baud_rate)
@@ -37,12 +39,29 @@ public:
 
   ArduinoComms() = default;
 
-  void connect(const std::string &serial_device, int32_t baud_rate, int32_t timeout_ms)
-  {  
-    timeout_ms_ = timeout_ms;
-    serial_conn_.Open(serial_device);
-    serial_conn_.SetBaudRate(convert_baud_rate(baud_rate));
+  
+  void connect(
+      const std::string &serial_device,
+      int32_t baud_rate,
+      int32_t timeout_ms)
+  {
+      timeout_ms_ = timeout_ms;
+
+      serial_conn_.Open(serial_device);
+      serial_conn_.SetBaudRate(
+          convert_baud_rate(baud_rate)
+      );
+
+      // Arduino Uno may reset when USB serial opens.
+      // Give the firmware time to initialize.
+      std::this_thread::sleep_for(
+          std::chrono::milliseconds(2500)
+      );
+
+      // Discard messages accumulated during startup.
+      serial_conn_.FlushIOBuffers();
   }
+
 
   void disconnect()
   {
@@ -143,7 +162,11 @@ public:
     // Constructing the command string
     std::stringstream ss;
     ss << rpm_left << " " << dir_left << " " << rpm_right << " " << dir_right << "\r";
-    send_msg(ss.str());
+    // send_msg(ss.str());
+
+    // Send command without waiting for an encoder response.
+    // Encoder messages are read separately by read_encoder_values().
+    serial_conn_.Write(ss.str());
   }
 
 //   void set_pid_values(int k_p, int k_d, int k_i, int k_o)

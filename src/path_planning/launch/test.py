@@ -23,7 +23,7 @@ def _get_launch_description() -> LaunchDescription:
     return LaunchDescription([
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(launch_path_file),
-            launch_arguments={'planner': 'metaheuristic'}.items(),
+            launch_arguments={'planner': 'aco'}.items(),
         ),
         OpaqueFunction(function=_start_test_thread),
     ])
@@ -277,6 +277,40 @@ class ShoppingListTester:
             ]
         ]
 
+        # same item, randomized
+        # self.messages = [
+        #     'chicken_leg,garlic,onion,tuna,string_beans,piattos,sugar',
+        #     'chicken_feet,carrot,tuna,pringles,milk,dishwashing_liquid,garlic',
+        #     'eggplant,onion,garlic,tuna,string_beans,carrot,pringles',
+        #     'chicken_feet,chicken_leg,chicken_quarter,garlic,onion,eggplant,carrot',
+        #     'chicken_feet,eggplant,string_beans,pringles,piattos,milk,sugar',
+        #     'chicken_feet,carrot,noodles,dishwashing_liquid,milk,pringles,garlic',
+        #     'chicken_quarter,garlic,tuna,pringles,milk,sugar,dishwashing_liquid',
+        #     'chicken_feet,chicken_leg,chicken_quarter,garlic,tuna,pringles,milk',
+        #     'chicken_feet,eggplant,carrot,noodles,dishwashing_liquid,sugar,milk',
+        #     'chicken_feet,chicken_leg,chicken_quarter,eggplant,carrot,noodles,dishwashing_liquid',
+        #     'chicken_feet,carrot,tuna,pringles,garlic,onion,sugar',
+        #     'chicken_leg,chicken_quarter,garlic,onion,tuna,string_beans,piattos',
+        #     'eggplant,carrot,string_beans,noodles,piattos,dishwashing_liquid,sugar',
+        #     'chicken_feet,chicken_leg,tuna,piattos,noodles,sugar,milk',
+        #     'chicken_feet,chicken_leg,chicken_quarter,tuna,string_beans,carrot,onion',
+        #     'carrot,string_beans,garlic,chicken_leg,vinegar,piattos,milk',
+        #     'carrot,noodles,piattos,pringles,tuna,milk,sugar',
+        #     'eggplant,onion,chicken_quarter,pringles,milk,string_beans,carrot',
+        #     'eggplant,carrot,tuna,pringles,garlic,chicken_quarter,dishwashing_liquid',
+        #     'chicken_feet,onion,tuna,piattos,noodles,dishwashing_liquid,milk',
+        #     'carrot,piattos,pringles,milk,sugar,garlic,chicken_leg',
+        #     'eggplant,garlic,tuna,pringles,sugar,dishwashing_liquid,chicken_leg',
+        #     'chicken_feet,carrot,string_beans,tuna,garlic,onion,noodles',
+        #     'eggplant,carrot,tuna,garlic,chicken_quarter,piattos,milk',
+        #     'string_beans,pringles,milk,sugar,dishwashing_liquid,garlic,chicken_quarter',
+        #     'eggplant,garlic,pringles,noodles,sugar,string_beans,chicken_leg',
+        #     'chicken_feet,chicken_quarter,tuna,carrot,onion,piattos,milk',
+        #     'chicken_feet,chicken_leg,garlic,onion,carrot,string_beans,noodles',
+        #     'carrot,string_beans,garlic,chicken_quarter,chicken_leg,milk,sugar',
+        #     'chicken_feet,chicken_leg,carrot,noodles,sugar,milk,onion'
+        # ]
+
         self.loops = len(self.messages)
 
     def best_path_callback(self, msg: Path) -> None:
@@ -295,7 +329,7 @@ class ShoppingListTester:
         while True:
             node_names = [name for name, ns in self.node.get_node_names_and_namespaces()]
             if any('planner' in name.lower() for name in node_names):
-                time.sleep(6.5)  # Give it more time to fully initialize
+                time.sleep(7.5)  # Give it more time to fully initialize
                 self.node.get_logger().info('Planner node detected and initialized.')
                 break
             rclpy.spin_once(self.node, timeout_sec=1.0)
@@ -309,7 +343,7 @@ class ShoppingListTester:
         self.node.get_logger().info('Shopping list test node created.')
 
         # Launch the path system (launch_path.launch.py with planner='none') and keep it running
-        path_command = ['ros2', 'launch', 'path_planning', 'launch_path.launch.py', 'planner:=metaheuristic']
+        path_command = ['ros2', 'launch', 'path_planning', 'launch_path.launch.py', 'planner:=aco']
         path_proc = subprocess.Popen(
             path_command,
             stdout=subprocess.DEVNULL,
@@ -324,8 +358,10 @@ class ShoppingListTester:
             self._sleep_with_spin(8.0)
 
             for run in self.messages:
+            # for _ in range(10):
 
                 for iteration, payload in enumerate(run, start=1):
+                # for iteration, payload in enumerate(self.messages, start=1):
 
                     self.node.get_logger().info(f'Iteration {iteration}/{self.loops}: Launching planner...')
 
