@@ -1,4 +1,4 @@
-# Semi-Autonomous Shopping Cart
+# Aisle Assist: Semi-Autonomous Smart Shopping Cart with Automatic Price Calculation, Multi-Goal Path Planning, and Inter-Cart Communication
 
 A shopping cart that helps the shopper in three ways:
 
@@ -62,6 +62,25 @@ Reference repository used as a starting point: [ros_cart](https://github.com/jsd
 
 ## Repository layout
 
+```
+thesis_cart/
+├── src/                      ROS 2 packages (see tables below)
+│   ├── price/  camera/  model/                  price calculation
+│   ├── path_planning/                           path planning
+│   ├── collision_avoidance/  intercart_comms/   collision avoidance, inter-cart communication
+│   ├── simple_motion/                           test node for /cmd_vel_manual
+│   └── chassis/  diffdrive_arduino/  gz_ros2_control/  rosboard/   robot base
+├── map/  map_draft/  map_old/                   store maps
+├── rosbag/                                      recorded test runs (rosbag2)
+├── objective4_results/                          inter-cart communication trials (bags, logs, CSV summaries)
+├── od0_results/                                 LiDAR obstacle characterisation results
+├── ca1_laptop_trial*/  m7_slow_stop_trial*/     collision avoidance test bags
+├── generated/  backups/  reactive_patch/        simulation models, code backups, baseline installer
+├── *.py  *.sh                                   test, trial and analysis scripts (see below)
+├── *.txt                                        planner benchmark logs and test notes
+└── README.md  README_Price.md  README_Path.md  README_Collision.md
+```
+
 ### Subsystem packages (`src/`)
 
 | Subsystem | Package / folder | Contents |
@@ -72,25 +91,39 @@ Reference repository used as a starting point: [ros_cart](https://github.com/jsd
 | Path planning | `src/path_planning` | items manager, brute-force / heuristic / metaheuristic / ant colony planners, kidnapped-robot test, launch files, benchmark script |
 | | `map/`, `map_draft/`, `map_old/` | Store map used for localisation (`processed.*`), and earlier map versions |
 | | `src/chassis/config`, `src/chassis/launch` | Nav2 and slam_toolbox configuration and launch files (shared with the robot base) |
-| Collision avoidance | `src/collision_avoidance` | LiDAR obstacle detector, avoidance planner, node |
-| | `src/intercart_comms` | Early multi-cart conflict resolution |
+| Collision avoidance / inter-cart communication | `src/collision_avoidance` | LiDAR obstacle detector, avoidance planner, node |
+| | `src/intercart_comms` | Multi-cart coordination: `CartState` message, conflict resolver, node, launch files for two- and three-cart scenarios, Gazebo worlds and cart model |
 | | `src/simple_motion` | Test node that publishes simple `/cmd_vel_manual` commands |
 
 ### Robot base (shared by all subsystems)
 
 | Package | Contents |
 | :--- | :--- |
-| `src/chassis` | Robot description (`description/*.xacro`), `ros2_control` and `twist_mux` configuration, launch files for the real robot (`launch_robot.launch.py`), simulation (`launch_sim.launch.py`), LiDAR, SLAM and navigation; `description_sim/` and `description_old/` are the simulation and previous versions |
+| `src/chassis` | Robot description (`description/*.xacro`), `ros2_control`, `twist_mux` and Gazebo bridge configuration (`config/`), launch files for the real robot (`launch_robot.launch.py`), simulation (`launch_sim.launch.py`), the safety test (`launch_safety_test.launch.py`), LiDAR, SLAM and navigation; `description_sim/` and `description_old/` are the simulation and previous versions |
 | `src/diffdrive_arduino` | `ros2_control` hardware interface that talks to the Arduino over serial (differential-drive wheel commands and encoder feedback) |
 | `src/gz_ros2_control` | Gazebo plugin used by the simulation (copied from the `gz_ros2_control` project; not part of the tracked repository) |
 | `src/rosboard` | Placeholder for the rosboard web visualiser (empty in this repository) |
 
-### Other folders and files
+### Test scripts and results (repository root)
 
 | Path | Contents |
 | :--- | :--- |
+| `run_baseline_trial.sh`, `run_ic_trial.sh` | Run one inter-cart trial (`no_comm`, `reactive_avoid` or `fcfs` baseline with `run_baseline_trial.sh`; the proposed method with `run_ic_trial.sh`) and record a bag |
+| `no_comm_drive.py`, `reactive_avoid_cart.py` | Baseline controllers: open-loop driving without communication, and independent local reactive avoidance |
+| `analyze_baselines.py` | Computes minimum distance, footprint overlap, time to clear and waiting time from the recorded bags (writes `objective4_results/comparison_metrics.csv`) |
+| `create_aisle_world.py`, `create_wide_aisle_world.py` | Generate the aisle Gazebo worlds in `src/intercart_comms/worlds/` |
+| `od0_lidar_test.py` | Stationary LiDAR obstacle-type characterisation (results in `od0_results/`) |
+| `run_forward_demo.py`, `test_short_motion.py` | Timed low-speed forward commands on `/cmd_vel_nav` for supervised collision avoidance demonstrations |
+| `monitor_motor_rpm.py` | Prints wheel RPM from `/joint_states` |
+| `README.txt` | Step-by-step notes for the baseline (no communication / FCFS) trials |
+| `objective4_results/` | One folder per trial (`T1`-`T6`, methods `no_comm`, `fcfs`, `reactive_avoid`; 10 trials each) with `bag/`, cart logs and `setup.txt`, plus `comparison_metrics.csv`, `comparison_summary_T2_T4_T6.csv`, `minimum_distances.csv` and `analyze_distances.py` |
+| `od0_results/` | `od0_summary.csv`, `od0_by_position.csv`, `od0_raw_scans.csv` |
+| `ca1_laptop_trial*/`, `m7_slow_stop_trial*/` | Bags of collision avoidance trials |
+| `generated/` | Generated cart models (`cart_1.urdf` to `cart_3.urdf`) |
+| `backups/` | Saved versions of the inter-cart code, worlds and cart model |
+| `reactive_patch/` | Installer and notes that add the reactive-avoidance baseline |
 | `rosbag/` | Recorded test runs (`rosbag2_*`) |
-| `brute_force.txt`, `heuristic.txt`, `metaheuristic.txt`, `kidnaptest.txt` | Path planning benchmark logs |
+| `brute_force.txt`, `heuristic.txt`, `metaheuristic.txt`, `antcolony.txt`, `kidnaptest.txt` | Path planning benchmark logs |
 
 The `build/`, `install/` and `log/` folders are created by `colcon build` and are not tracked.
 
@@ -261,8 +294,8 @@ Drive the cart around, save the map from the slam_toolbox RViz plugin, and place
 
 ## Authors
 
-| Subsystem | Author | Contact |
-| :--- | :--- | :--- |
-| Robot base, ROS 2, path planning, web app | Jonathan Simon D. Bernardo | jonathan.bernardo@student.ateneo.edu |
-| Price calculation, object detection model | Lorraine Pearl B. Malubag | lorraine.malubag@student.ateneo.edu |
-| Motor control and calibration | Caitlin Bernadette T. Villanueva | caitlin.villanueva@student.ateneo.edu |
+| Author | Contact |
+| :--- | :--- |
+| Jonathan Simon D. Bernardo | jonathan.bernardo@student.ateneo.edu |
+| Lorraine Pearl B. Malubag | lorraine.malubag@student.ateneo.edu |
+| Caitlin Bernadette T. Villanueva | caitlin.villanueva@student.ateneo.edu |

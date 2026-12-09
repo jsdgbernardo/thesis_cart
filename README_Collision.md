@@ -1,11 +1,10 @@
-# Collision Detection and Avoidance
+# Aisle Assist: Semi-Autonomous Smart Shopping Cart (Inter-Cart Communication)
 
 The collision avoidance subsystem uses the cart's **LiDAR** to detect obstacles in front of the cart and overrides the driving command when something is too close. It measures the nearest obstacle straight ahead and to the left and right; if the way ahead is blocked it stops and turns toward the side with more free space, and if an obstacle is approaching it slows down and starts turning early. Its output has a **higher priority than navigation and teleoperation** in `twist_mux`, so it can always take over the wheels.
 
 A second, simpler package, `intercart_comms`, is the starting point for coordination between several carts (a cart yields when another cart is too close).
 
-Part of the [Semi-Autonomous Shopping Cart](README.md). Contacts: Jonathan Simon D. Bernardo (jonathan.bernardo@student.ateneo.edu), Caitlin Bernadette T. Villanueva (caitlin.villanueva@student.ateneo.edu).
-
+Part of the [Semi-Autonomous Shopping Cart](README.md).
 ## How it works
 
 ```
@@ -52,15 +51,37 @@ Part of the [Semi-Autonomous Shopping Cart](README.md). Contacts: Jonathan Simon
 | `launch/collision_avoidance.launch.py` | Launch file for the node |
 | `CMakeLists.txt`, `package.xml` | Build definition (executable `collision_avoidance_node`) |
 
-### `src/intercart_comms/` (ROS 2 C++ package, multi-cart coordination)
+### `src/intercart_comms/` (ROS 2 C++ package, inter-cart communication)
 
 | File | Role |
 | :--- | :--- |
-| `src/intercart_comms_node.cpp`, `include/intercart_comms/intercart_comms_node.hpp` | `IntercartCommNode` (executable `intercart_comm_node`): listens to a neighbouring cart's pose and publishes an intent |
-| `src/conflict_resolver.cpp`, `include/intercart_comms/conflict_resolver.hpp` | `ConflictResolver`: if a neighbour with a lower cart ID is within `safety_radius`, the answer is STOP (2), otherwise PROCEED (0) |
-| `src/cart_state.cpp`, `include/intercart_comms/cart_state.hpp` | `CartState`: cart ID and pose |
-| `config/comms_params.yaml` | `cart_id` (1) and `safety_radius` (1.2 m) |
-| `launch/intercart_comms.launch.py` | Launch file for the node |
+| `src/intercart_comms_node.cpp`, `include/intercart_comms/intercart_comms_node.hpp` | `IntercartCommNode` (executable `intercart_comm_node`): exchanges `CartState` messages with the other carts, uses Gazebo `ModelStates` and `Twist` commands, and publishes the cart's intent and velocity commands |
+| `src/conflict_resolver.cpp`, `include/intercart_comms/conflict_resolver.hpp` | `ConflictResolver`: predicts conflicts with neighbouring carts (prediction horizon, safety radius) and decides right-of-way |
+| `src/cart_state.cpp`, `include/intercart_comms/cart_state.hpp` | `CartState` helper class |
+| `msg/CartState.msg` | Message shared between carts: cart ID, pose, velocity, intent, priority class, arrival time |
+| `config/comms_params.yaml` | `cart_id`, `safety_radius`, `prediction_horizon`, initial position and velocity |
+| `launch/intercart_comms.launch.py` | Launch file for a single node |
+| `launch/two_cart_headon.launch.py`, `launch/two_cart_intersection.launch.py`, `launch/three_cart_intersection.launch.py` | Multi-cart scenarios (one `intercart_comm_node` per cart) |
+| `worlds/intercart_world.world`, `intercart_aisles.world`, `intercart_wide_aisles.world` | Gazebo worlds (open area, 1.8 m aisles, 2.8 m aisles) |
+| `models/simple_cart/cart.urdf`, `cart.urdf.xacro` | Simple cart model spawned in the worlds |
+| `CMakeLists.txt`, `package.xml` | Build definition (generates the `CartState` message) |
+
+### Test scripts and results (repository root)
+
+| Path | Role |
+| :--- | :--- |
+| `run_baseline_trial.sh` | Runs one baseline trial (`no_comm`, `reactive_avoid`, `fcfs`) for test T1-T6 and records a bag |
+| `run_ic_trial.sh` | Runs a trial of the proposed inter-cart method |
+| `no_comm_drive.py`, `reactive_avoid_cart.py` | Baseline controllers (open-loop without communication; independent local reactive avoidance) |
+| `analyze_baselines.py`, `objective4_results/analyze_distances.py` | Compute minimum distance, footprint overlap, time to clear and waiting time from the bags |
+| `create_aisle_world.py`, `create_wide_aisle_world.py` | Generate the aisle worlds from `intercart_world.world` |
+| `od0_lidar_test.py` | Stationary LiDAR obstacle detection characterisation |
+| `run_forward_demo.py`, `test_short_motion.py` | Low-speed forward commands on `/cmd_vel_nav` for supervised obstacle tests |
+| `README.txt`, `reactive_patch/README.txt` | Notes for running the baseline trials and installing the reactive baseline |
+| `objective4_results/` | Trial folders (`T1`-`T6`, `no_comm`, `fcfs`, `reactive_avoid`) with bags, logs and CSV summaries |
+| `od0_results/` | LiDAR obstacle detection results (CSV) |
+| `ca1_laptop_trial*/`, `m7_slow_stop_trial*/` | Collision avoidance trial bags |
+| `generated/`, `backups/` | Generated cart URDFs; saved versions of the inter-cart code and worlds |
 
 ### Related files in other packages
 
@@ -68,7 +89,9 @@ Part of the [Semi-Autonomous Shopping Cart](README.md). Contacts: Jonathan Simon
 | :--- | :--- |
 | `src/chassis/config/twist_mux.yaml` | Priorities and timeouts of the velocity sources |
 | `src/chassis/launch/launch_robot.launch.py` | Starts robot state publisher, `twist_mux`, LiDAR, ros2_control and the diff-drive controller. The collision node entry is present but commented out, so enable it there to start it with the robot |
+| `src/chassis/launch/launch_safety_test.launch.py` | Starts `twist_mux` and `collision_avoidance_node` for safety tests |
 | `src/chassis/launch/rplidar.launch.py` | RPLidar driver (serial port and scan parameters) |
+| `src/chassis/config/ros_gz_bridge.yaml` | Gazebo bridge configuration for the simulation |
 | `src/simple_motion/src/simple_motion_node.cpp` | Test node: turns text commands on `/simple_motion_command` (`forward`, `backward`, `left`, `right`, `stop`) into `/cmd_vel_manual` |
 | `src/diffdrive_arduino/`, `src/chassis/config/my_controllers.yaml` | Hardware interface and controller that turn the final velocity command into wheel speeds for the Arduino |
 
@@ -178,3 +201,10 @@ Gazebo provides a simulated `/scan` for testing; use `ros2 topic pub` or `simple
 - Adjust `safe_distance`, `slow_distance` and the speeds in `config/collision_params.yaml` to the aisle width and cart size, then rebuild (`colcon build --packages-select collision_avoidance`) or run with `--symlink-install`.
 - The sector angles (front ±15°, side window 45°) are set in the constructor call `detector_(15.0, 45.0)` in `collision_avoidance_node.cpp`.
 - Priorities and timeouts of the velocity sources are in `src/chassis/config/twist_mux.yaml`.
+
+## Authors
+
+| Author | Contact |
+| :--- | :--- |
+| Jonathan Simon D. Bernardo | jonathan.bernardo@student.ateneo.edu |
+| Caitlin Bernadette T. Villanueva | caitlin.villanueva@student.ateneo.edu |

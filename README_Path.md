@@ -1,4 +1,4 @@
-# Path Planning
+# Aisle Assist: Semi-Autonomous Smart Shopping Cart (Multi-Goal Path Planning)
 
 The path planning subsystem takes the shopper's shopping list, decides **in which order** to visit the items, and computes the **route** through the store so the cart can drive from its current position to every item. It is a multi-goal planning problem (a travelling salesman problem over the store map), so several ordering algorithms are implemented and compared on path length and computation time:
 
@@ -11,8 +11,7 @@ The path planning subsystem takes the shopper's shopping list, decides **in whic
 
 The path between two points is not computed by these nodes themselves. Each node asks **Nav2's planner server** (`ComputePathToPose` action) for a path between two poses on the map, using the path length as the cost. Nav2 can be run with its default grid planner (**Dijkstra**, `use_astar: false`) or with **A\*** (`nav2_astar.yaml`), which allows the effect of the point-to-point planner to be compared as well.
 
-Part of the [Semi-Autonomous Shopping Cart](README.md). Contact: Jonathan Simon D. Bernardo (jonathan.bernardo@student.ateneo.edu).
-
+Part of the [Semi-Autonomous Shopping Cart](README.md).
 ## How it works
 
 ```
@@ -70,7 +69,7 @@ Part of the [Semi-Autonomous Shopping Cart](README.md). Contact: Jonathan Simon 
 | `map/processed.yaml`, `processed.pgm`, `processed.data`, `processed.posegraph` | The final store map used for localisation (`initial.*` is the first version) |
 | `map_draft/`, `map_old/` | Earlier mapping attempts |
 | `rosbag/` | Recorded runs |
-| `brute_force.txt`, `heuristic.txt`, `metaheuristic.txt`, `kidnaptest.txt` | Benchmark logs (number of items, order, path length, computation time) |
+| `brute_force.txt`, `heuristic.txt`, `metaheuristic.txt`, `antcolony.txt`, `kidnaptest.txt` | Benchmark logs (number of items, order, path length, computation time) |
 
 ### Topics
 
@@ -191,3 +190,9 @@ ros2 launch chassis navigation_launch.py use_sim_time:=false map_subscribe_trans
 ## Adding or moving an item location
 
 Each item in `src/price/items/grocery_items.json` has `x_coordinate` and `y_coordinate` in metres in the `map` frame. To find the coordinates for a shelf, drive the cart to it and read `ros2 topic echo /amcl_pose --once`, then edit the JSON and rebuild (`colcon build --packages-select price`, or use `--symlink-install`).
+
+## Authors
+
+| Author | Contact |
+| :--- | :--- |
+| Jonathan Simon D. Bernardo | jonathan.bernardo@student.ateneo.edu |

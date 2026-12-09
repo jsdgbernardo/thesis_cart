@@ -1,4 +1,4 @@
-# Automatic Price Calculation
+# Aisle Assist: Semi-Autonomous Smart Shopping Cart (Automatic Price Calculation)
 
 The price calculation subsystem weighs and recognises grocery items as they are placed in (or taken out of) the cart, keeps a running list of what is inside, and computes the cost of each item and the total. The result is published to the web app ([thesis_app](https://github.com/jsdgbernardo/thesis_app)) as a live receipt.
 
@@ -9,8 +9,7 @@ It combines two independent sensors:
 
 Using both makes the result more reliable than either alone. When they agree the confidence is HIGH; when only one identifies the item, the cart still uses it (MEDIUM); when they disagree, a set of rules decides which one to trust.
 
-Part of the [Semi-Autonomous Shopping Cart](README.md). Contact: Lorraine Pearl B. Malubag (lorraine.malubag@student.ateneo.edu).
-
+Part of the [Semi-Autonomous Shopping Cart](README.md).
 ## How it works
 
 ```
@@ -185,3 +184,9 @@ ros2 run price calculation
    - `x_coordinate` / `y_coordinate` are the item's location in the map frame, used by path planning.
 2. If it is a new product, the YOLO model must be retrained and `class_names.json` updated (see `Model/Datasets/README.md`).
 3. Rebuild the package: `colcon build --packages-select price` and source `install/setup.bash`. The JSON is installed to the package `share` directory, so a rebuild (or `--symlink-install`) is needed for changes to take effect.
+
+## Authors
+
+| Author | Contact |
+| :--- | :--- |
+| Lorraine Pearl B. Malubag | lorraine.malubag@student.ateneo.edu |
