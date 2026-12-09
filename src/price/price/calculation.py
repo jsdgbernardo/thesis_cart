@@ -36,9 +36,9 @@ from cv_bridge import CvBridge
 from price.weight.weight import WeightSensor
 from price.helpers.app_receipt import Receipt
 
-CONFIDENCE_HIGH     = 'HIGH'        # both agree
-CONFIDENCE_MEDIUM   = 'MEDIUM'      # one sensor only
-CONFIDENCE_CONFLICT = 'CONFLICT'    # disagree
+CONFIDENCE_HIGH     = 'HIGH'
+CONFIDENCE_LOW   = 'MEDIUM'
+CONFIDENCE_CONFLICT = 'CONFLICT'
 
 
 class CartNode(Node):
@@ -97,7 +97,6 @@ class CartNode(Node):
         # Topic publishers
         self.capture_publisher       = self.create_publisher(Bool,   'camera/capture', 10)
         self.receipt_publisher       = self.create_publisher(String, 'app/receipt',    10)
-        # self.shopping_list_publisher = self.create_publisher(String, 'remove_items',   10)
 
         self.app.write_cart_file()
 
@@ -343,11 +342,11 @@ class CartNode(Node):
 
         elif weight_item:
             return {**base, 'item': weight_item,
-                    'confidence': CONFIDENCE_MEDIUM, 'source': 'weight'}
+                    'confidence': CONFIDENCE_LOW, 'source': 'weight'}
 
         elif yolo_item:
             return {**base, 'item': yolo_item,
-                    'confidence': CONFIDENCE_MEDIUM, 'source': 'YOLO'}
+                    'confidence': CONFIDENCE_LOW, 'source': 'YOLO'}
 
         # Neither sensor matched
         return {**base, 'item': None, 'confidence': None, 'source': None}
